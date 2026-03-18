@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>NAER 學術名詞格式檢核器</title>
+    <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-50 p-8">
+    <div class="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-md">
+        <h1 class="text-2xl font-bold text-gray-800 mb-4">📚 國家教育研究院名詞格式檢核 (GitHub 版)</h1>
+        <p class="text-gray-600 mb-6">請上傳 Excel 檔，系統將依據 2025/05/23 修訂之原則自動檢查格式問題。</p>
+
+        <div class="border-2 border-dashed border-blue-200 p-8 text-center rounded-lg mb-6">
+            <input type="file" id="fileInput" accept=".xlsx, .xls" class="hidden" />
+            <label for="fileInput" class="cursor-pointer bg-blue-600 text-white px-6 py-2 rounded-md hover:bg-blue-700 transition">
+                選擇 Excel 檔案
+            </label>
+            <p id="fileName" class="mt-4 text-sm text-gray-500 italic"></p>
+        </div>
+
+        <div id="resultArea" class="hidden">
+            <h2 class="text-xl font-semibold mb-3 text-red-600">偵測到以下疑義：</h2>
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse mb-4">
+                    <thead>
+                        <tr class="bg-gray-100 text-sm">
+                            <th class="border p-2">列號</th>
+                            <th class="border p-2">外文詞彙</th>
+                            <th class="border p-2 text-red-600">錯誤描述</th>
+                        </tr>
+                    </thead>
+                    <tbody id="errorTable"></tbody>
+                </table>
+            </div>
+            <button id="downloadBtn" class="bg-green-600 text-white px-6 py-2 rounded-md hover:bg-green-700">
+                📥 下載完整錯誤清單 (.xlsx)
+            </button>
+        </div>
+        
+        <div id="successMsg" class="hidden p-4 bg-green-100 text-green-700 rounded-md text-center">
+            🎉 檔案符合格式規範！未偵測到明顯問題。
+        </div>
+    </div>
+
+    <script>
+        let errorData = [];
+
+        document.getElementById('fileInput').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            document.getElementById('fileName').innerText = `已選取：${file.name}`;
+            
+            const reader = new FileReader();
+            reader.onload = function(evt) {
+                const data = evt.target.result;
+                const workbook = XLSX.read(data, { type: 'binary' });
+                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
+                const rows = XLSX.utils.sheet_to_json(firstSheet);
+                
+                checkData(rows);
+            };
+            reader.readAsBinaryString(file);
+        });
+
+        function checkData(rows) {
+            errorData = [];
+            const sqlRegex = /["'%#/><]/g; // 規則 39
+
+            rows.forEach((row, index) => {
+                const rowNum = index + 2; // 加 2 是因為扣除標題行與從0開始
+                const eng = String(row['外文'] || "");
+                const chi = String(row['中文'] || "");
+
+                // 1. 規則 10: 檢查中括號 []
+                if (eng.includes('[') || chi.includes('[')) {
+                    addError(rowNum, eng, "仍含有 [] 符號，外文應分則處理，中文應以分號並列 [cite: 10, 15]");
+                }
+
+                // 2. 規則 19: 中文分號
+                if (chi.includes(';')) {
+                    addError(rowNum, eng, "中文翻譯應使用「全形分號；」而非半形 ");
+                }
+
+                // 3. 規則 29, 31: 縮寫位置
+                if (eng.includes('(') && !eng.trim().endsWith(')')) {
+                    addError(rowNum, eng, "外文縮寫 () 應置於該詞最後方 ");
+                }
+
+                // 4. 規則 39: SQL 禁制符號 (過濾 HTML 標籤後)
+                const cleanEng = eng.replace(/<\/?(em|sup|sub)>/g, "");
+                const cleanChi = chi.replace(/<\/?(em|sup|sub)>/g, "");
+                if (sqlRegex.test(cleanEng) || sqlRegex.test(cleanChi)) {
+                    addError(rowNum, eng, "含有禁用的 SQL 標點符號 (如 \", ', #, / 等) ");
+                }
+
+                // 5. 規則 40: 形容詞倒置 (method, variational)
+                if (eng.includes(', ') && !eng.includes('{')) {
+                    addError(rowNum, eng, "外文疑似為形容詞在後格式，應改為形容詞在前 ");
+                }
+
+                // 6. 規則 42-48: HTML 標籤對齊
+                ['em', 'sup', 'sub'].forEach(tag => {
+                    const open = `<${tag}>`;
+                    const close = `</${tag}>`;
+                    const countOpen = (eng.split(open).length - 1) + (chi.split(open).length - 1);
+                    const countClose = (eng.split(close).length - 1) + (chi.split(close).length - 1);
+                    if (countOpen !== countClose) {
+                        addError(rowNum, eng, `標籤 <${tag}> 未成對閉合 [cite: 43]`);
+                    }
+                });
+            });
+
+            displayResults();
+        }
+
+        function addError(row, eng, desc) {
+            errorData.push({ "列號": row, "外文詞彙": eng, "錯誤描述": desc });
+        }
+
+        function displayResults() {
+            const tableBody = document.getElementById('errorTable');
+            const resultArea = document.getElementById('resultArea');
+            const successMsg = document.getElementById('successMsg');
+            tableBody.innerHTML = "";
+
+            if (errorData.length > 0) {
+                resultArea.classList.remove('hidden');
+                successMsg.classList.add('hidden');
+                errorData.forEach(err => {
+                    const tr = `<tr>
+                        <td class="border p-2">${err['列號']}</td>
+                        <td class="border p-2">${err['外文詞彙']}</td>
+                        <td class="border p-2 text-red-500">${err['錯誤描述']}</td>
+                    </tr>`;
+                    tableBody.innerHTML += tr;
+                });
+            } else {
+                resultArea.classList.add('hidden');
+                successMsg.classList.remove('hidden');
+            }
+        }
+
+        document.getElementById('downloadBtn').addEventListener('click', function() {
+            const ws = XLSX.utils.json_to_sheet(errorData);
+            const wb = XLSX.utils.book_new();
+            XLSX.utils.book_append_sheet(wb, ws, "格式疑義清單");
+            XLSX.writeFile(wb, "NAER_Check_Result.xlsx");
+        });
+    </script>
+</body>
+</html>
