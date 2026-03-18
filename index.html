@@ -3,53 +3,64 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>NAER 學術名詞格式檢核系統</title>
+    <title>NAER 學術名詞格式檢核系統 (彈性欄位版)</title>
     <script src="https://cdn.sheetjs.com/xlsx-0.20.0/package/dist/xlsx.full.min.js"></script>
     <script src="https://cdn.tailwindcss.com"></script>
-    <style>
-        .rule-card { border-left: 4px solid #3b82f6; }
-    </style>
 </head>
-<body class="bg-slate-50 min-h-screen pb-20">
+<body class="bg-slate-50 min-h-screen pb-20 font-sans">
     <div class="max-w-5xl mx-auto px-4 py-8">
         <header class="text-center mb-10">
-            <h1 class="text-3xl font-bold text-slate-800 mb-2">📚 學術名詞格式檢核</h1>
-            <p class="text-slate-500">支援 .ods, .xlsx, .xls 檔案格式</p>
+            <h1 class="text-3xl font-bold text-slate-800 mb-2">📚 國家教育研究院學術名詞格式檢核</h1>
+            <p class="text-slate-500 font-medium">支援彈性欄位對應與 ODS 格式</p>
         </header>
 
         <div class="bg-white p-8 rounded-2xl shadow-sm border border-slate-200 mb-8">
             <div class="border-2 border-dashed border-slate-300 p-10 text-center rounded-xl hover:border-blue-400 transition-colors">
                 <input type="file" id="fileInput" accept=".ods, .xlsx, .xls" class="hidden" />
                 <label for="fileInput" class="cursor-pointer">
-                    <div class="text-slate-400 mb-4">
-                        <svg class="w-12 h-12 mx-auto" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 13h6m-3-3v6m5 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />
-                        </svg>
-                    </div>
                     <span class="bg-blue-600 text-white px-8 py-3 rounded-full font-medium hover:bg-blue-700 transition shadow-lg inline-block">選擇檔案 (ODS/Excel)</span>
                 </label>
                 <p id="fileName" class="mt-4 text-sm text-slate-500 font-mono"></p>
             </div>
         </div>
 
+        <div id="mappingArea" class="hidden bg-amber-50 p-6 rounded-2xl border border-amber-200 shadow-sm mb-8">
+            <h2 class="text-lg font-bold text-amber-800 mb-4 flex items-center">
+                <svg class="w-5 h-5 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg>
+                找不到預設欄位，請手動指定：
+            </h2>
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1">ID (或序號) 欄位</label>
+                    <select id="selectID" class="w-full p-2 border rounded-md"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1 text-blue-600">英文名稱 (外文) 欄位</label>
+                    <select id="selectEng" class="w-full p-2 border border-blue-300 rounded-md"></select>
+                </div>
+                <div>
+                    <label class="block text-sm font-medium text-slate-700 mb-1 text-emerald-600">中文名稱 欄位</label>
+                    <select id="selectChi" class="w-full p-2 border border-emerald-300 rounded-md"></select>
+                </div>
+            </div>
+            <button id="confirmMappingBtn" class="mt-6 w-full bg-slate-800 text-white py-2 rounded-lg hover:bg-slate-900 transition font-medium">
+                確認欄位並開始檢測
+            </button>
+        </div>
+
         <div id="resultArea" class="hidden bg-white p-6 rounded-2xl shadow-sm border border-slate-200 mb-8">
             <div class="flex justify-between items-center mb-6">
-                <h2 class="text-xl font-bold text-red-600 flex items-center">
-                    <span class="mr-2">⚠️ 格式疑義清單</span>
-                    <span id="errorCount" class="bg-red-100 text-red-600 text-xs px-2 py-1 rounded-full">0</span>
-                </h2>
-                <button id="downloadBtn" class="text-sm bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition flex items-center">
-                    <svg class="w-4 h-4 mr-2" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" /></svg>
-                    下載修正清單
-                </button>
+                <h2 class="text-xl font-bold text-red-600 flex items-center">⚠️ 格式疑義清單 (<span id="errorCount">0</span>)</h2>
+                <button id="downloadBtn" class="bg-emerald-600 text-white px-4 py-2 rounded-lg hover:bg-emerald-700 transition">下載修正清單</button>
             </div>
             <div class="overflow-x-auto">
                 <table class="w-full text-left">
                     <thead>
                         <tr class="text-slate-400 text-sm border-b">
-                            <th class="pb-3 font-medium w-16">列</th>
-                            <th class="pb-3 font-medium">外文原詞</th>
-                            <th class="pb-3 font-medium text-red-500">違反規則說明</th>
+                            <th class="pb-3 w-20">列號</th>
+                            <th class="pb-3 w-32 font-mono">ID</th>
+                            <th class="pb-3">英文名稱</th>
+                            <th class="pb-3 text-red-500">違反規則說明</th>
                         </tr>
                     </thead>
                     <tbody id="errorTable" class="text-slate-700 text-sm divide-y"></tbody>
@@ -58,31 +69,28 @@
         </div>
 
         <div id="successMsg" class="hidden p-10 bg-emerald-50 text-emerald-700 rounded-2xl border border-emerald-100 text-center mb-8">
-            <p class="text-lg font-bold">✅ 檢查完畢！未發現明顯違反格式事項。</p>
+            <p class="text-lg font-bold">✅ 檢查完畢！目前資料未偵測到格式問題。</p>
         </div>
 
-        <section class="mt-12">
-            <h2 class="text-2xl font-bold text-slate-800 mb-6 flex items-center">
-                <svg class="w-6 h-6 mr-2 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" /></svg>
-                重要編輯規則參考
-            </h2>
-            <div class="grid md:grid-cols-2 gap-4 text-sm">
-                <div class="bg-white p-4 rounded-lg shadow-sm border rule-card">
-                    <h3 class="font-bold mb-2">符號使用規範</h3>
-                    <ul class="list-disc ml-5 space-y-1 text-slate-600">
-                        <li>移除所有 <strong>[ ]</strong> 符號 [cite: 10]。</li>
-                        <li>中文多譯間隔使用<strong>全形分號「；」</strong> 。</li>
-                        <li>注釋或學術領域標記使用<strong>半形「{ }」</strong> 。</li>
-                        <li>外文縮寫置於末尾並使用<strong>半形「( )」</strong> 。</li>
+        <section class="mt-12 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm text-slate-600">
+            <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2">📖 國家教育研究院編輯整理原則摘要</h2>
+            <div class="grid md:grid-cols-2 gap-8 text-sm leading-relaxed">
+                <div>
+                    <h3 class="font-bold text-blue-700 mb-2">重點符號規範</h3>
+                    <ul class="list-decimal ml-5 space-y-2">
+                        <li><strong>[ ] 括號：</strong>必須移除。外文拆分處理 [cite: 10, 11, 13, 14]，中文以分號並列 [cite: 18]。</li>
+                        <li><strong>中文分隔：</strong>多個翻譯間應使用<strong>全形分號「；」</strong> 。</li>
+                        <li><strong>縮寫 ( )：</strong>一律置於詞後，使用半形括號 [cite: 29, 31, 33]。</li>
+                        <li><strong>注釋 { }：</strong>不同領域或註解使用半形大括號 [cite: 22, 23]。</li>
                     </ul>
                 </div>
-                <div class="bg-white p-4 rounded-lg shadow-sm border rule-card">
-                    <h3 class="font-bold mb-2">文字與格式</h3>
-                    <ul class="list-disc ml-5 space-y-1 text-slate-600">
-                        <li>英文採「形容詞在前」 (如 <em>variational method</em>) 。</li>
-                        <li>斜體、上下標需使用 HTML 標籤 <strong>&lt;em&gt;</strong>, <strong>&lt;sup&gt;</strong>, <strong>&lt;sub&gt;</strong> 。</li>
-                        <li>避免使用 SQL 敏感符號 (如 ", ', #, %, /) [cite: 39]。</li>
-                        <li>中文字需能跨平台顯示 。</li>
+                <div>
+                    <h3 class="font-bold text-blue-700 mb-2">文字格式規範</h3>
+                    <ul class="list-decimal ml-5 space-y-2">
+                        <li><strong>英文順序：</strong>形容詞在前 (例：<em>variational method</em>) [cite: 40]。</li>
+                        <li><strong>SQL 禁制：</strong>避免出現 " ' % # / > < 等符號 [cite: 39]。</li>
+                        <li><strong>HTML 標籤：</strong>斜體 <code>&lt;em&gt;</code>、上標 <code>&lt;sup&gt;</code>、下標 <code>&lt;sub&gt;</code> 須成對 [cite: 43, 44, 45, 46]。</li>
+                        <li><strong>造字標示：</strong>須造字處使用全形 <strong>【00】</strong> 等方式 [cite: 34, 35]。</li>
                     </ul>
                 </div>
             </div>
@@ -90,62 +98,129 @@
     </div>
 
     <script>
+        let rawRows = [];
+        let headers = [];
         let errorData = [];
+        let fieldMapping = { id: "", eng: "", chi: "" };
+
         const fileInput = document.getElementById('fileInput');
+        const mappingArea = document.getElementById('mappingArea');
+        const confirmBtn = document.getElementById('confirmMappingBtn');
 
         fileInput.addEventListener('change', function(e) {
             const file = e.target.files[0];
             if (!file) return;
-            document.getElementById('fileName').innerText = `已載入：${file.name}`;
+            document.getElementById('fileName').innerText = `已載入檔案：${file.name}`;
             
             const reader = new FileReader();
             reader.onload = function(evt) {
-                const data = evt.target.result;
-                const workbook = XLSX.read(data, { type: 'binary' });
-                const firstSheet = workbook.Sheets[workbook.SheetNames[0]];
-                const rows = XLSX.utils.sheet_to_json(firstSheet);
-                runCheck(rows);
+                const bstr = evt.target.result;
+                const workbook = XLSX.read(bstr, { type: 'binary' });
+                const ws = workbook.Sheets[workbook.SheetNames[0]];
+                
+                // 讀取所有資料（包含標題列）
+                const data = XLSX.utils.sheet_to_json(ws, { header: 1 });
+                if (data.length < 1) return;
+                
+                headers = data[0]; // 第一列為標題
+                rawRows = XLSX.utils.sheet_to_json(ws); // 其餘為資料內容
+                
+                detectFields(headers);
             };
             reader.readAsBinaryString(file);
         });
 
-        function runCheck(rows) {
+        function detectFields(headers) {
+            // 預設尋找的關鍵字
+            const defaultID = headers.find(h => ["ID", "序號", "id", "編號"].includes(h));
+            const defaultEng = headers.find(h => ["英文名稱", "外文", "英文", "English"].includes(h));
+            const defaultChi = headers.find(h => ["中文名稱", "中文", "Chinese"].includes(h));
+
+            if (defaultEng && defaultChi) {
+                // 如果能自動抓到關鍵欄位，直接檢測
+                fieldMapping = { id: defaultID || headers[0], eng: defaultEng, chi: defaultChi };
+                mappingArea.classList.add('hidden');
+                runValidation();
+            } else {
+                // 如果抓不到，顯示手動對應介面
+                showMappingUI(headers);
+            }
+        }
+
+        function showMappingUI(headers) {
+            mappingArea.classList.remove('hidden');
+            const selects = ['selectID', 'selectEng', 'selectChi'];
+            selects.forEach(id => {
+                const el = document.getElementById(id);
+                el.innerHTML = headers.map(h => `<option value="${h}">${h}</option>`).join('');
+            });
+            // 嘗試給予一點預設建議
+            if (headers.length > 0) document.getElementById('selectID').value = headers[0];
+            if (headers.length > 1) document.getElementById('selectEng').value = headers[1];
+            if (headers.length > 2) document.getElementById('selectChi').value = headers[2];
+        }
+
+        confirmBtn.addEventListener('click', function() {
+            fieldMapping.id = document.getElementById('selectID').value;
+            fieldMapping.eng = document.getElementById('selectEng').value;
+            fieldMapping.chi = document.getElementById('selectChi').value;
+            mappingArea.classList.add('hidden');
+            runValidation();
+        });
+
+        function runValidation() {
             errorData = [];
             const sqlForbidden = /["'%#/><]/g; 
 
-            rows.forEach((row, index) => {
+            rawRows.forEach((row, index) => {
                 const rowNum = index + 2;
-                const eng = String(row['外文'] || "");
-                const chi = String(row['中文'] || "");
+                const idVal = String(row[fieldMapping.id] || "");
+                const engVal = String(row[fieldMapping.eng] || "");
+                const chiVal = String(row[fieldMapping.chi] || "");
 
-                if (eng.includes('[') || chi.includes('[')) 
-                    addError(rowNum, eng, "規則八/九：剩餘 [ ] 符號，應移除並重新編排。");
+                // 1. 中括號檢查 [cite: 10, 15]
+                if (engVal.includes('[') || engVal.includes(']') || chiVal.includes('[') || chiVal.includes(']')) {
+                    addError(rowNum, idVal, engVal, "規則八：含括號 [ ]。應依規則移除，外文分則處理，中文分號並列。");
+                }
 
-                if (chi.includes(';')) 
-                    addError(rowNum, eng, "規則十：中文分隔請使用「全形分號；」。");
+                // 2. 中文分號檢查 
+                if (chiVal.includes(';') && !chiVal.includes('；')) {
+                    addError(rowNum, idVal, engVal, "規則十：中文多譯分隔請使用「全形分號；」。");
+                }
 
-                if (eng.includes('(') && !eng.trim().endsWith(')'))
-                    addError(rowNum, eng, "規則十二：縮寫 () 應置於外文名稱最後方。");
+                // 3. 縮寫位置檢查 [cite: 29, 31]
+                if (engVal.includes('(') && !engVal.trim().endsWith(')')) {
+                    addError(rowNum, idVal, engVal, "規則十二：外文縮寫 ( ) 應置於詞彙最後方。");
+                }
 
-                const cleanEng = eng.replace(/<\/?(em|sup|sub)>/g, "");
-                const cleanChi = chi.replace(/<\/?(em|sup|sub)>/g, "");
-                if (sqlForbidden.test(cleanEng) || sqlForbidden.test(cleanChi))
-                    addError(rowNum, eng, "規則十四：含有禁用的標點符號 (如 / , # , % 等)。");
+                // 4. SQL 符號檢查 [cite: 39]
+                const cleanEng = engVal.replace(/<\/?(em|sup|sub)>/g, "");
+                const cleanChi = chiVal.replace(/<\/?(em|sup|sub)>/g, "");
+                if (sqlForbidden.test(cleanEng) || sqlForbidden.test(cleanChi)) {
+                    addError(rowNum, idVal, engVal, "規則十四：含有禁用符號 (如 / , # , % 等)。");
+                }
 
-                if (eng.includes(', ') && !eng.includes('{'))
-                    addError(rowNum, eng, "規則十五：英文詞條建議修改為「形容詞在前」之格式。");
+                // 5. 英文倒置檢查 [cite: 40]
+                if (engVal.includes(', ') && !engVal.includes('{')) {
+                    addError(rowNum, idVal, engVal, "規則十五：外文格式疑似倒置 (A, B)，應改為形容詞在前。");
+                }
 
+                // 6. HTML 標籤成對檢查 [cite: 43]
                 ['em', 'sup', 'sub'].forEach(tag => {
-                    const count = (str, t) => (str.split(`<${t}>`).length - 1) !== (str.split(`</${t}>`).length - 1);
-                    if (count(eng, tag) || count(chi, tag)) addError(rowNum, eng, `規則十七：標籤 <${tag}> 未正確成對閉合。`);
+                    const check = (str, t) => (str.split(`<${t}>`).length - 1) !== (str.split(`</${t}>`).length - 1);
+                    if (check(engVal, tag) || check(chiVal, tag)) {
+                        addError(rowNum, idVal, engVal, `規則十七：標籤 <${tag}> 未正確閉合。`);
+                    }
                 });
             });
-            renderUI();
+            displayResults();
         }
 
-        function addError(r, e, d) { errorData.push({ "列號": r, "外文": e, "錯誤描述": d }); }
+        function addError(r, id, e, d) { 
+            errorData.push({ "列號": r, "ID": id, "英文名稱": e, "違反規則說明": d }); 
+        }
 
-        function renderUI() {
+        function displayResults() {
             const table = document.getElementById('errorTable');
             const resArea = document.getElementById('resultArea');
             const succ = document.getElementById('successMsg');
@@ -157,7 +232,12 @@
                 resArea.classList.remove('hidden');
                 succ.classList.add('hidden');
                 errorData.forEach(err => {
-                    table.innerHTML += `<tr><td class="py-3 font-mono text-slate-400">${err['列號']}</td><td class="py-3">${err['外文']}</td><td class="py-3 text-red-500 font-medium">${err['錯誤描述']}</td></tr>`;
+                    table.innerHTML += `<tr>
+                        <td class="py-3 font-mono text-slate-400">${err['列號']}</td>
+                        <td class="py-3 font-bold text-slate-600">${err['ID']}</td>
+                        <td class="py-3">${err['英文名稱']}</td>
+                        <td class="py-3 text-red-500 font-medium">${err['違反規則說明']}</td>
+                    </tr>`;
                 });
             } else {
                 resArea.classList.add('hidden');
@@ -168,8 +248,8 @@
         document.getElementById('downloadBtn').addEventListener('click', function() {
             const ws = XLSX.utils.json_to_sheet(errorData);
             const wb = XLSX.utils.book_new();
-            XLSX.utils.book_append_sheet(wb, ws, "修正清單");
-            XLSX.writeFile(wb, "修正建議.xlsx");
+            XLSX.utils.book_append_sheet(wb, ws, "修正建議清單");
+            XLSX.writeFile(wb, "NAER_Check_Result.xlsx");
         });
     </script>
 </body>
