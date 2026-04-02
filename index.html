@@ -61,24 +61,26 @@
         </div>
 
         <section class="mt-12 bg-white p-8 rounded-2xl border border-slate-200 shadow-sm text-slate-600">
-            <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 text-center text-slate-800">國家教育研究院編輯整理原則摘要</h2>
+            <h2 class="text-2xl font-bold text-slate-800 mb-6 border-b pb-2 text-center">國家教育研究院編輯整理原則摘要</h2>
             <div class="grid md:grid-cols-2 gap-8 text-sm leading-relaxed">
                 <div>
-                    <h3 class="font-bold text-blue-700 mb-2">一、符號與間隔 [cite: 9, 10, 19, 22, 29]</h3>
+                    <h3 class="font-bold text-blue-700 mb-2">一、符號與間隔</h3>
                     <ul class="list-decimal ml-5 space-y-2">
-                        <li><strong>移除 [ ]：</strong>名詞中含 [ ] 符號者應移除 [cite: 10]。外文改以分則處理 [cite: 10]，中文以全形分號並列 [cite: 15, 18, 19]。</li>
-                        <li><strong>中文分隔號：</strong>外文對應多個中文翻譯，中間以<strong>全形分號「；」</strong>隔開 [cite: 19]。</li>
-                        <li><strong>縮寫位置：</strong>英文縮寫一律置於詞後，並使用半形括號 <strong>( )</strong> [cite: 29, 31]。</li>
-                        <li><strong>注釋符號：</strong>注釋或不同領域意義請使用半形大括號 <strong>{ }</strong> [cite: 22]。</li>
+                        <li><strong>移除 [ ]：</strong>名詞中含 [ ] 符號者應移除。外文改以分則處理，中文以全形分號並列。</li>
+                        <li><strong>中文分隔號：</strong>外文對應多個中文翻譯，中間以<strong>全形分號「；」</strong>隔開。</li>
+                        <li><strong>縮寫位置：</strong>英文縮寫一律置於詞後，並使用半形括號 <strong>( )</strong>。</li>
+                        <li><strong>注釋符號：</strong>注釋或不同領域意義請使用半形大括號 <strong>{ }</strong>。</li>
+                        <li><strong class="text-red-600">符號前空格：</strong>出現半形 <strong>(</strong> 或 <strong>{</strong> 符號時，其左方必須保留一個半形空白（字首除外）。</li>
                     </ul>
                 </div>
                 <div>
-                    <h3 class="font-bold text-blue-700 mb-2">二、寫法與 HTML 標籤 [cite: 39, 40, 42]</h3>
+                    <h3 class="font-bold text-blue-700 mb-2">二、寫法與 HTML 標籤</h3>
                     <ul class="list-decimal ml-5 space-y-2">
-                        <li><strong>形容詞位置：</strong>英文詞條形容詞應在前，不宜使用倒置書寫法（例：<em>variational method</em>） [cite: 40]。</li>
-                        <li><strong>標點限制：</strong>避免使用 SQL 語法相關符號（如 " ' % # / > < 等） [cite: 39]。</li>
-                        <li><strong>格式標籤：</strong>斜體 <code>&lt;em&gt;</code>、上標 <code>&lt;sup&gt;</code>、下標 <code>&lt;sub&gt;</code> 須成對 [cite: 43, 44, 45, 46]。</li>
-                        <li><strong>造字標示：</strong>中文造字處應以全形 <strong>【00】</strong> 標註 [cite: 34]。</li>
+                        <li><strong>形容詞位置：</strong>英文詞條形容詞應在前，不宜使用倒置書寫法（例：<em>variational method</em>）。</li>
+                        <li><strong>標點限制：</strong>避免使用 SQL 語法相關符號（如 " ' % # / > < 等）。</li>
+                        <li><strong>格式標籤：</strong>斜體 <code>&lt;em&gt;</code>、上標 <code>&lt;sup&gt;</code>、下標 <code>&lt;sub&gt;</code> 須成對。</li>
+                        <li><strong>造字標示：</strong>中文造字處應以全形 <strong>【00】</strong> 標註。</li>
+                        <li><strong class="text-red-600">前後空格：</strong>英文或中文欄位內容之前後不應含有任何半形或全形空白。</li>
                     </ul>
                 </div>
             </div>
@@ -98,7 +100,6 @@
             const file = e.target.files[0];
             if (!file) return;
 
-            // 儲存原始檔名 (去副檔名)
             originalFileName = file.name.split('.').slice(0, -1).join('.');
             document.getElementById('fileNameDisplay').innerText = `已載入：${file.name}`;
             
@@ -146,12 +147,15 @@
 
         function runAnalysis() {
             const sqlForbidden = /["'%#/><]/g; 
+            const trimCheck = /^[ \u3000]|[ \u3000]$/; // 檢查前後是否有半形或全形空白
+            const spaceBeforeParen = /(?<!^)(?<! )[\{\(]/; // 檢查 { 或 ( 前是否漏了半形空格 (字首除外)
+
             fullData = fullData.map(row => {
                 let errors = [];
                 const engVal = String(row[fieldMapping.eng] || "");
                 const chiVal = String(row[fieldMapping.chi] || "");
 
-                // 檢查項目 [cite: 10, 19, 29, 31, 39, 40, 47]
+                // 原有檢查項目
                 if (/[\[\]]/.test(engVal) || /[\[\]]/.test(chiVal)) errors.push("含中括號[] (規則八)");
                 if (chiVal.includes(';') && !chiVal.includes('；')) errors.push("未採全形分號； (規則十)");
                 if (engVal.includes('(') && !engVal.trim().endsWith(')')) errors.push("縮寫未置於末尾 (規則十二)");
@@ -162,6 +166,17 @@
                 
                 if (engVal.includes(', ') && !engVal.includes('{')) errors.push("英文詞序倒置 (規則十五)");
 
+                // 新增檢查規則 1：符號前空格
+                if (spaceBeforeParen.test(engVal) || spaceBeforeParen.test(chiVal)) {
+                    errors.push("符號 { ( 前缺少半形空格 (規則九)");
+                }
+
+                // 新增檢查規則 2：內容前後空格
+                if (trimCheck.test(engVal) || trimCheck.test(chiVal)) {
+                    errors.push("欄位前後含多餘空格 (規則十六)");
+                }
+
+                // HTML 標籤成對檢查
                 ['em', 'sup', 'sub'].forEach(tag => {
                     const check = (str, t) => (str.split(`<${t}>`).length - 1) !== (str.split(`</${t}>`).length - 1);
                     if (check(engVal, tag) || check(chiVal, tag)) errors.push(`標籤<${tag}>未對齊 (規則十七)`);
@@ -202,7 +217,6 @@
             const ws = XLSX.utils.json_to_sheet(fullData);
             const wb = XLSX.utils.book_new();
             XLSX.utils.book_append_sheet(wb, ws, "檢核結果");
-            // 檔名設定為：原檔名_修改建議清單.xlsx
             XLSX.writeFile(wb, `${originalFileName}_修改建議清單.xlsx`);
         });
     </script>
